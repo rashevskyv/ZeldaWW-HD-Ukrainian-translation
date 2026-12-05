@@ -3,7 +3,8 @@ user's own game dump. The mode in config.json picks the platform:
 
 - ``gc_iso`` / ``disc``: GameCube or Wii image (.iso/.rvz/.gcz/.wia/.ciso) -> ``<name>_UA.iso`` (one file for Dolphin and
   for the console). A Wii image is detected by its game id in the manifest.
-- ``wiiu_files``: a Wii U game folder -> ``<name>_UA`` with a Cemu graphic pack and an SDCafiine folder.
+- ``wiiu_files``: a Wii U game folder -> ``<name>_UA`` with a Cemu graphic pack, an SDCafiine folder and the Wind Waker HD
+  recompilation's content mod (``Picoripi_UA.wwhdmod`` for the PC port, ``switch\`` for SwitchWakerHD).
 - ``nup``: a Switch 2 ``.nup`` package -> ``<name> (UA).nup`` (updated in place when it can) plus a ``<name> (UA) PC``
   romfs overlay folder that NX2navi and Hookshot read.
 
@@ -22,7 +23,7 @@ import tempfile
 import urllib.request
 import zipfile
 
-PATCHER_VERSION = "1.3.0"
+PATCHER_VERSION = "1.4.0"
 
 
 def base_dir():
@@ -466,6 +467,40 @@ def find_game_folders():
     return sorted(set(found))
 
 
+MOD_ID = "picoripi-ua"
+
+
+def write_recomp_mod(output, pack, manifest):
+    """The Wind Waker HD recompilation's content mod (docs/mod-manager.md of ZeldaWWHDRecomp), made from the Cemu pack:
+    ``manifest.json`` inside the pack (the pack folder itself becomes importable), ``Picoripi_UA.wwhdmod`` (a ZIP of
+    manifest.json + content/ for the PC port: Mods > More > Install from a file or folder), and the mod already
+    installed and on: ``ModManager`` (the PC port: copy into its ``data\\user``) and ``switch\\wwhd\\ModManager``
+    (SwitchWakerHD: copy ``switch`` to the SD card root)."""
+    version = manifest.get("translation_version", 1)
+    mod = {"format_version": 1, "id": MOD_ID, "name": "Українська локалізація", "version": f"{version}.0.0",
+           "author": "Picoripi", "description": "Ukrainian translation (replaces the English language). "
+           "Choose English in Settings > Language.", "game_id": "wwhd", "minimum_manager_version": "1.5.0",
+           "kind": "content", "content_dir": "content"}
+    text = json.dumps(mod, indent=2, ensure_ascii=False) + "\n"
+    write_atomic(os.path.join(pack, "manifest.json"), text)
+    content = tree_files(os.path.join(pack, "content"))
+    temporary = os.path.join(output, "Picoripi_UA.wwhdmod.tmp")
+    with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("manifest.json", text)
+        for rel, path in sorted(content.items()):
+            archive.write(path, "content/" + rel)
+    os.replace(temporary, os.path.join(output, "Picoripi_UA.wwhdmod"))
+    # Ready-installed and switched on: the manager's own storage (Mods/<id> + profiles.json), for the PC port's
+    # data\user\ and for SwitchWakerHD's sdmc:/switch/wwhd/. profiles.json switches on this mod only.
+    profiles = json.dumps({"format_version": 1, "active": "Default",
+                           "profiles": {"Default": {"enabled": {MOD_ID: True}}}}) + "\n"
+    for manager in (os.path.join(output, "ModManager"), os.path.join(output, "switch", "wwhd", "ModManager")):
+        shutil.rmtree(manager, ignore_errors=True)
+        shutil.copytree(os.path.join(pack, "content"), os.path.join(manager, "Mods", MOD_ID, "content"))
+        write_atomic(os.path.join(manager, "Mods", MOD_ID, "manifest.json"), text)
+        write_atomic(os.path.join(manager, "profiles.json"), profiles)
+
+
 def patch_wiiu(manifest, repo, work, ctx):
     game = pick(find_game_folders(), "теки гри Wii U (з підтеками code, content, meta)")
     xml = open(os.path.join(game, "meta", "meta.xml"), encoding="utf-8", errors="replace").read()
@@ -482,11 +517,13 @@ def patch_wiiu(manifest, repo, work, ctx):
     output = game.rstrip("\\/") + "_UA"
     facts = {"name": os.path.basename(game), "meta_sha256": sha256_file(os.path.join(game, "meta", "meta.xml"))}
     state = plan(output, ctx, facts)
+    pack = os.path.join(output, "graphicPacks", manifest["graphic_pack"])
     if state == "current":
         print(f"Вже актуальна версія перекладу ({ctx['commit'][:7]}): {output}")
+        if not os.path.isfile(os.path.join(output, "Picoripi_UA.wwhdmod")):   # built by an older patcher
+            write_recomp_mod(output, pack, manifest)
         return output
     files = changed_files(repo)
-    pack = os.path.join(output, "graphicPacks", manifest["graphic_pack"])
     sds = [os.path.join(output, "sdcafiine", "wiiu", "sdcafiine", "00050000" + low, "Picoripi_UA")
            for low in manifest["title_lows"]]
     if state == "update":   # the folder is ours and matches the same dump: copy only the files that differ
@@ -496,6 +533,7 @@ def patch_wiiu(manifest, repo, work, ctx):
                       ([os.path.join(sd, *rel.split("/")) for sd in sds] if rel.startswith("content/") else [])
             for target in targets:
                 copy_if_changed(path, target)
+        write_recomp_mod(output, pack, manifest)
     else:
         check_free(INPUT, 2 * sum(os.path.getsize(p) for p in files.values()) * (1 + len(sds)) + 2**28)
         temporary = output + ".tmp"
@@ -509,6 +547,7 @@ def patch_wiiu(manifest, repo, work, ctx):
             for target in targets:
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 shutil.copyfile(path, target)
+        write_recomp_mod(temporary, pack, manifest)
         if os.path.exists(output):
             shutil.rmtree(output)
         os.replace(temporary, output)

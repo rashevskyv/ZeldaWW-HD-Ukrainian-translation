@@ -27,6 +27,13 @@
 - `graphicPacks\Picoripi_UA_WWHD` — графічний пакет для Cemu. Скопіюйте його в теку `graphicPacks` Cemu
   і ввімкніть у Cemu: Options → Graphic packs → Picoripi UA.
 - `sdcafiine\wiiu` — для Wii U з Aroma і SDCafiine: скопіюйте теку `wiiu` у корінь SD-картки.
+- `ModManager` — для ПК-порту Wind Waker HD (ZeldaWWHDRecomp): скопіюйте теку `ModManager` у `data\user`
+  гри (з заміною). Мод «Українська локалізація» вже встановлений і ввімкнений.
+  Інший спосіб: у грі F1 → Mods → More → Install from a file or folder → `Picoripi_UA.wwhdmod`, потім увімкніть мод.
+- `switch` — для SwitchWakerHD на Switch: скопіюйте теку `switch` у корінь SD-картки (з заміною).
+  Мод уже ввімкнений.
+- Файл `profiles.json` у цих теках вмикає лише цей мод. Інші ваші моди після копіювання будуть вимкнені.
+- У всіх варіантах мова гри має бути English: переклад замінює англійську.
 
 ## Оновлення та повторна збірка
 
