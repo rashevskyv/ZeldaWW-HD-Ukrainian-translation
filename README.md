@@ -44,3 +44,12 @@
 - Повна збірка з нуля: запустіть `Перепатчити з нуля.bat` поруч із `.exe`. Він видаляє старий результат і кеш, потім збирає з вашого оригіналу. Дамп не змінюється.
 - Кеш завантаженого перекладу: `ISO\.ua_cache`. Це один zip (близько 1–15 МБ), можна видалити.
 - Без інтернету патчер зупиняється з повідомленням. Він не використовує файли, що лежать поруч.
+
+## Автоматичне оновлення на Switch (Kefir Hub 0.14.548+)
+
+У Kefir Hub відкрийте Updater → Apps → «Add folder sync».
+
+- Посилання: `https://github.com/rashevskyv/ZeldaWW-HD-Ukrainian-translation/tree/main/files/content`
+- Тека на карті: `/switch/wwhd/ModManager/Mods/picoripi-ua/content`
+
+Це для SwitchWakerHD, де переклад уже стоїть як мод `picoripi-ua`.
